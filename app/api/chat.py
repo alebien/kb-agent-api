@@ -12,16 +12,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.intent import (
-    ANSWER_CONFIDENCE,
-    AUTO_TICKET_CONFIDENCE,
-    INTENT_THRESHOLD,
-    STRONG_CITATION_CONFIDENCE,
-    intent_confidence,
-    looks_like_help,
-)
+from app.intent import AUTO_TICKET_CONFIDENCE, INTENT_THRESHOLD
 from app.llm.deepseek import StreamResult, UpstreamError, stream_completion
 from app.retrieval.bm25 import search
+from app.service.confidence import answer_confidence
+from app.service.intent import intent_confidence, looks_like_help
 from app.sse import sse_comment, sse_event
 from app.tools.order import find_order_no, lookup_order
 from app.tools.ticket import create_ticket
@@ -122,14 +117,8 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                 yield sse_event("citation", {"id": f"{answer_id}-{chunk_id}", **citation_body}, seq)
 
             # 回答置信度：只看检索结果，先算好——分流要用它，done 事件也要发它
-            # 三选一映射：零引用 62、顶部相关度够 92、其余 78；比的是单条引用 confidence，不是 score
-            answer_confidence = ANSWER_CONFIDENCE["none"]
-            if citations:
-                answer_confidence = (
-                    ANSWER_CONFIDENCE["strong"]
-                    if citations[0].get("confidence", 0.0) >= STRONG_CITATION_CONFIDENCE
-                    else ANSWER_CONFIDENCE["weak"]
-                )
+            # 三档定档在 service.confidence，api 层不写判断，只负责把结果放进事件
+            confidence = answer_confidence(citations)
 
             # 工具结束必须与 running 用同一个 id，前端按 id 覆盖同一张卡片
             seq += 1
@@ -196,7 +185,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
             else:
                 should_ticket = intent_score >= INTENT_THRESHOLD
 
-            if answer_confidence < AUTO_TICKET_CONFIDENCE and should_ticket:
+            if confidence < AUTO_TICKET_CONFIDENCE and should_ticket:
                 ticket_tool_id = f"{answer_id}-ticket"
                 ticket_started = time.monotonic()
                 seq += 1
@@ -206,7 +195,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                         "id": ticket_tool_id,
                         "name": "create_ticket",
                         "status": "running",
-                        "arguments": {"prompt": prompt, "confidence": answer_confidence},
+                        "arguments": {"prompt": prompt, "confidence": confidence},
                         "startAt": datetime.now(UTC).isoformat(),
                     },
                     seq,
@@ -222,7 +211,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                         "id": ticket_tool_id,
                         "name": "create_ticket",
                         "status": "success",
-                        "arguments": {"prompt": prompt, "confidence": answer_confidence},
+                        "arguments": {"prompt": prompt, "confidence": confidence},
                         "result": ticket_result,
                         "durationMs": ticket_ms,
                     },
@@ -261,7 +250,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
             yield sse_event(
                 "done",
                 {
-                    "confidence": answer_confidence,
+                    "confidence": confidence,
                     "intentConfidence": intent_score,
                     "model": result.model or settings.deepseek_model,
                     "durationMs": duration_ms,

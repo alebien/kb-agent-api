@@ -17,5 +17,12 @@ quote-style = "double"
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
 
+[tool.pytest.ini_options]
+# 不加这条，测试里 import app.* 会报 ModuleNotFoundError（仓库根目录不在 sys.path）
+pythonpath = ["."]
+testpaths = ["tests"]
+# 测试不许联网、不许调 DeepSeek：真调上游会让 CI 随机红
+addopts = "-q"
+
 [project]
 requires-python = ">=3.11"

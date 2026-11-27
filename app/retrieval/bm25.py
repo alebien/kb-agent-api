@@ -5,9 +5,32 @@ import logging
 import re
 import threading
 from pathlib import Path
+from typing import TypedDict
 
 import jieba
 from rank_bm25 import BM25Okapi
+
+
+class CitationDict(TypedDict):
+    """一条引用的契约形状：键名直接进 SSE 事件，前端按名取值，改名等于白屏
+    这里用 TypedDict 而不是 dataclass：它最终要被 json.dumps 序列化，
+    运行时必须还是 dict，TypedDict 只在类型检查时存在，不改变运行时行为
+    """
+
+    id: str
+    documentId: str
+    knowledgeBaseId: str
+    name: str
+    description: str
+    snippet: str
+    content: str
+    chunkCount: int
+    # 老文档清单里可能没有导入时间，_to_citation 的默认值就是 None
+    uploadedAt: str | None
+    page: int
+    score: float
+    confidence: float
+
 
 logger = logging.getLogger("knoagent.retrieval")
 
@@ -345,7 +368,7 @@ def _to_citation(
     confidence: float,
     chunk_count: int = 0,
     uploaded_at: str | None = None,
-) -> dict:
+) -> CitationDict:
     """把块转成契约形状的引用项
 
     score 是相对最高分的比例，只用于排序比较，第一名恒为 1.000；
@@ -387,7 +410,7 @@ def _to_citation(
     }
 
 
-def search(query: str, top_k: int = DEFAULT_TOP_K) -> list[dict]:
+def search(query: str, top_k: int = DEFAULT_TOP_K) -> list[CitationDict]:
     """按 BM25 召回知识块，返回契约形状的引用列表，顺序在全序键上稳定"""
     index = _get_index()
     if index.bm25 is None or not query.strip():
@@ -423,7 +446,7 @@ def search(query: str, top_k: int = DEFAULT_TOP_K) -> list[dict]:
     floor = top_score * RELATIVE_THRESHOLD
     # BM25Okapi 内部的词到 IDF 映射，算可信度直接用，不必自己再统计一遍
     idf: dict[str, float] = getattr(index.bm25, "idf", {})
-    hits: list[dict] = []
+    hits: list[CitationDict] = []
     for chunk, score in ranked:
         # ranked 已按分数降序，一旦跌破门槛，后面的只会更低
         if float(score) < floor:

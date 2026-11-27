@@ -4,6 +4,7 @@ import asyncio
 import logging
 import secrets
 import time
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
@@ -63,7 +64,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
     # 每次请求独立 id：时间戳只到秒，同秒并发会撞，补 4 位随机后缀
     answer_id = f"srv-{int(started_at.timestamp())}-{secrets.token_hex(2)}"
 
-    async def stream():
+    async def stream() -> AsyncIterator[str]:
         """异步生成器：逐条吐事件；结束时用日志区分正常、断开、失败三种收尾"""
         seq = 1
         # 累计已发出的字符数，断开时用来说明「说到哪儿了」

@@ -1,4 +1,4 @@
-"""DeepSeek 流式客户端：只负责从上游取增量文本与用量，不关心业务事件"""
+﻿"""DeepSeek 流式客户端：只负责从上游取增量文本与用量，不关心业务事件"""
 
 import json
 from collections.abc import AsyncIterator
@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from app.config import DEEPSEEK_BASE_URL, DEEPSEEK_MODEL, DEEPSEEK_THINKING, require_api_key
+from app.config import settings
 
 
 class UpstreamError(RuntimeError):
@@ -44,17 +44,17 @@ async def stream_completion(prompt: str, result: StreamResult) -> AsyncIterator[
     - delta.content 可能为空（首包只有 role、尾包只有 finish_reason），空就跳过
     - usage 默认不在流里返回，靠 stream_options.include_usage 让它多发一包
     """
-    api_key = require_api_key()
+    api_key = settings.require_api_key()
     payload = {
-        "model": DEEPSEEK_MODEL,
+        "model": settings.deepseek_model,
         "messages": [{"role": "user", "content": prompt}],
         "stream": True,
         # 流式下 usage 默认不返回，加这个才会在 [DONE] 之前多一包带 usage 的数据
         "stream_options": {"include_usage": True},
     }
     # 只对推理型模型传这个字段；传错值会被上游 400
-    if DEEPSEEK_THINKING in {"enabled", "disabled"}:
-        payload["thinking"] = {"type": DEEPSEEK_THINKING}
+    if settings.deepseek_thinking in {"enabled", "disabled"}:
+        payload["thinking"] = {"type": settings.deepseek_thinking}
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -67,7 +67,7 @@ async def stream_completion(prompt: str, result: StreamResult) -> AsyncIterator[
     async with (
         httpx.AsyncClient(timeout=timeout) as client,
         client.stream(
-            "POST", f"{DEEPSEEK_BASE_URL}/chat/completions", json=payload, headers=headers
+            "POST", f"{settings.deepseek_base_url}/chat/completions", json=payload, headers=headers
         ) as resp,
     ):
         if resp.status_code != 200:

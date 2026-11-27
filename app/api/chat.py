@@ -1,4 +1,4 @@
-"""对话流式接口：把上游模型的增量转成契约里的 6 个事件"""
+﻿"""对话流式接口：把上游模型的增量转成契约里的 6 个事件"""
 
 import asyncio
 import logging
@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.config import DEEPSEEK_MODEL
+from app.config import settings
 from app.intent import (
     ANSWER_CONFIDENCE,
     AUTO_TICKET_CONFIDENCE,
@@ -84,7 +84,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                 "start",
                 {
                     "answerId": answer_id,
-                    "model": DEEPSEEK_MODEL,
+                    "model": settings.deepseek_model,
                     "createdAt": started_at.isoformat(),
                 },
                 seq,
@@ -263,7 +263,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                 {
                     "confidence": answer_confidence,
                     "intentConfidence": intent_score,
-                    "model": result.model or DEEPSEEK_MODEL,
+                    "model": result.model or settings.deepseek_model,
                     "durationMs": duration_ms,
                     "tokens": result.completion_tokens,
                     # 质量行四步链路的分段耗时，四段之和约等于上面的 durationMs

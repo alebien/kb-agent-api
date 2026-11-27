@@ -1,14 +1,15 @@
-"""BM25 检索层：切词、打分、召回知识块，并过滤已下线文档"""
+﻿"""BM25 检索层：切词、打分、召回知识块，并过滤已下线文档"""
 
 import json
 import logging
 import re
 import threading
-from pathlib import Path
 from typing import TypedDict
 
 import jieba
 from rank_bm25 import BM25Okapi
+
+from app.config import settings
 
 
 class CitationDict(TypedDict):
@@ -34,10 +35,8 @@ class CitationDict(TypedDict):
 
 logger = logging.getLogger("knoagent.retrieval")
 
-# 仓库根目录：本文件位于 app/retrieval/bm25.py，向上三级即 kb-agent-api/
-BASE_DIR = Path(__file__).resolve().parents[2]
-# 语料与清单的固定位置，写死绝对路径会让换机器、换启动目录就失效
-DATA_DIR = BASE_DIR / "data"
+# 语料与清单位置：从配置取，测试可用 DATA_DIR 环境变量指到临时目录
+DATA_DIR = settings.data_dir
 CHUNKS_PATH = DATA_DIR / "chunks.jsonl"
 DOCUMENTS_PATH = DATA_DIR / "documents.json"
 USERDICT_PATH = DATA_DIR / "userdict.txt"
@@ -52,9 +51,9 @@ MAX_TABLE_PIPES = 2
 HEADING_PATTERN = re.compile(r"#{1,6}\s+")
 # 相对门槛：低于最高分这个比例的命中一律丢弃
 # 语料只有十几块，BM25 原始分无上界且随查询长度漂移，绝对阈值（如 0.60）调不出来
-RELATIVE_THRESHOLD = 0.4
+RELATIVE_THRESHOLD = settings.relative_threshold
 # 默认召回条数，与前端契约里的 top_k 对齐
-DEFAULT_TOP_K = 3
+DEFAULT_TOP_K = settings.default_top_k
 MIN_COVERAGE = 0.5
 STOPWORDS = frozenset(
     [

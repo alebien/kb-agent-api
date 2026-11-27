@@ -1,12 +1,13 @@
-"""工单落盘与复用：低置信度回答自动转人工时用它建单"""
+﻿"""工单落盘与复用：低置信度回答自动转人工时用它建单"""
 
 import json
 import re
 from datetime import UTC, datetime
-from pathlib import Path
+
+from app.config import settings
 
 # 工单库文件，与 orders.json 同层；文件不存在时按空库处理
-TICKETS_PATH = Path(__file__).parents[2] / "data" / "tickets.json"
+TICKETS_PATH = settings.data_dir / "tickets.json"
 
 # 工单号前缀与位宽：A + 4 位自增，与前端 mock 里的 A1026 形态一致
 TICKET_PREFIX = "A"

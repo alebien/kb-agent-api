@@ -1,15 +1,16 @@
-"""订单查询：识别订单号、查本地订单表，出口只给掩码号码"""
+﻿"""订单查询：识别订单号、查本地订单表，出口只给掩码号码"""
 
 import json
 import re
 from dataclasses import dataclass
-from pathlib import Path
+
+from app.config import settings
 
 # 订单号形态 SO-八位日期-四位序号，只做识别、不判断真伪
 ORDER_NO_PATTERN = re.compile(r"SO-\d{8}-\d{4}")
 
 # 按本文件位置推算订单表路径，不依赖启动时的工作目录
-ORDERS_PATH = Path(__file__).parents[2] / "data" / "orders.json"
+ORDERS_PATH = settings.data_dir / "orders.json"
 
 # 进程内订单表缓存，键为订单号；语料量小，不做热更新
 _orders_cache: dict[str, dict] | None = None

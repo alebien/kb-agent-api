@@ -183,7 +183,7 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
                         "name": "get_order",
                         "status": "success",
                         "arguments": {"orderNo": order_no},
-                        "result": order_result,
+                        "result": order_result.as_payload(),
                         "durationMs": order_ms,
                     },
                     seq,
